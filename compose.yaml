@@ -1,0 +1,54 @@
+services:
+  studio: &application
+    build: .
+    environment:
+      REQUIRE_MFA: ${REQUIRE_MFA:-1}
+      PUBLIC_SIGNUP: ${PUBLIC_SIGNUP:-0}
+      EMAIL_LOGIN: ${EMAIL_LOGIN:-0}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_FROM: ${SMTP_FROM:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      WORKSPACE_DAILY_MODEL_CALLS: ${WORKSPACE_DAILY_MODEL_CALLS:-250}
+      DAILY_MODEL_CALLS: ${DAILY_MODEL_CALLS:-25}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+    volumes:
+      - accounts:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: ["ALL"]
+  api:
+    <<: *application
+    command: ["python", "-m", "uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000", "--root-path", "/api", "--limit-concurrency", "32"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen('http://localhost:8000/ready',timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  gateway:
+    image: caddy:2.11.9-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN to your pilot hostname}
+    volumes:
+      - ./ops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - gateway_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+      studio:
+        condition: service_healthy
+    restart: unless-stopped
+volumes:
+  accounts:
+  certificates:
+  gateway_config:

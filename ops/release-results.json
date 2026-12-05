@@ -1,0 +1,16 @@
+{
+  "simultaneous_clients": 10,
+  "rounds": 3,
+  "successful_workflows": 30,
+  "restored_reports": 30,
+  "workflow_median_ms": 106,
+  "workflow_p95_ms": 177,
+  "restore_to_ready_seconds": 2.44,
+  "tls_verified": true,
+  "websocket_before_and_after_restart": true,
+  "scope": "Single-host loopback, real Caddy/FastAPI/Streamlit processes; deterministic demo research workload",
+  "date": "2026-12-04",
+  "python": "3.12.16",
+  "caddy": "2.11.9",
+  "regression_tests_passed": 21
+}

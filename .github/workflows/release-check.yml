@@ -1,0 +1,44 @@
+name: Company pilot release checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      DOMAIN: localhost
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start the packaged release with local HTTPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          { printf '{\n local_certs\n skip_install_trust\n}\n'; cat ops/Caddyfile; } > ops/Caddyfile.ci
+          cat > compose.ci.yaml <<'EOF'
+          services:
+            gateway:
+              volumes:
+                - ./ops/Caddyfile.ci:/etc/caddy/Caddyfile:ro
+          EOF
+          docker compose -f compose.yaml -f compose.ci.yaml up --build -d --wait
+      - name: Check trusted TLS, storage readiness and private routes
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..30}; do
+            docker compose exec -T gateway cat /data/caddy/pki/authorities/local/root.crt > "$RUNNER_TEMP/impirex-ca.pem" && break
+            sleep 1
+          done
+          curl --cacert "$RUNNER_TEMP/impirex-ca.pem" --retry 10 --retry-all-errors --fail https://localhost/_stcore/health
+          curl --cacert "$RUNNER_TEMP/impirex-ca.pem" --fail https://localhost/api/ready | jq -e '.status == "ready"'
+          status=$(curl --cacert "$RUNNER_TEMP/impirex-ca.pem" -s -o /dev/null -w '%{http_code}' https://localhost/api/reports)
+          test "$status" = 401
+      - name: Run regression suite in the application image
+        run: docker compose run --rm --no-deps -e REQUIRE_MFA=0 studio env -u IMPIREX_DATA_DIR python -m unittest discover -s tests -v
+      - name: Stop the isolated CI stack
+        if: always()
+        run: docker compose -f compose.yaml -f compose.ci.yaml down -v

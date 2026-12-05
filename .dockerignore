@@ -1,0 +1,12 @@
+.env
+.env.*
+.venv
+venv
+.git
+**/__pycache__
+**/*.sqlite3*
+**/*.db
+reports/*.pdf
+ops/Caddyfile.ci
+compose.ci.yaml
+.github
