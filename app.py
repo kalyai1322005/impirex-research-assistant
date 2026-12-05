@@ -8,8 +8,16 @@ from rag.quick import LookupFailure
 from research_service import run_for, answer_for
 from database.policy import usage, limit, QuotaExceeded
 
+if st.query_params.get("view") == "guest":
+    from public_demo import main as public_demo
+    public_demo()
+    st.stop()
+
 st.set_page_config(page_title="ImpireX · Research desk", page_icon="◈", layout="wide")
 from studio import gate, controls, cover, LOGO
+if "owner" not in st.session_state and st.button("Continue as guest"):
+    st.query_params["view"] = "guest"
+    st.rerun()
 gate()
 owner = st.session_state.owner
 
